@@ -45,8 +45,9 @@ export function build(b) {
 }
 
 export default async (req, context) => {
-  const cc = context?.geo?.country?.code || "", key = (process.env.pkboss13 || process.env.GEMINI_API_KEY || "").trim();
-  if (!key) return json({ e: "key" }, 503);
+  const cc = context?.geo?.country?.code || "", key = (process.env.pkboss13 || (process.env.GOOGLE_GEMINI_BASE_URL ? "" : process.env.GEMINI_API_KEY) || "").replace(/[\s"']/g, "");
+  // Netlify AI Gateway tự gắn GEMINI_API_KEY của riêng nó kèm GOOGLE_GEMINI_BASE_URL; key đó không dùng được ở đây.
+  if (!key) return json({ e: "nokey" }, 503);
   if (!cc || NO.has(cc)) return json({ e: "geo" }, 403);
   if (req.method === "GET") return json({ ok: 1 });
   if (req.method !== "POST") return json({ e: "bad" }, 405);
@@ -67,7 +68,7 @@ export default async (req, context) => {
       if (!r.ok) {
         const t = await r.text();
         console.error("gemini", m, r.status, t.replace(/AIza[\w-]+/g, "***").slice(0, 300));
-        if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key not valid/i.test(t)) return json({ e: "key" }, 503);
+        if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key not valid/i.test(t)) return json({ e: "key", c: r.status + " " + ((t.match(/"reason":\s*"([A-Z_]+)"/) || t.match(/"status":\s*"([A-Z_]+)"/) || [])[1] || "") }, 503);
         e = r.status === 429 ? "quota" : "busy";
         continue;
       }
